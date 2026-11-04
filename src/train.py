@@ -1,57 +1,49 @@
 import os
 from pathlib import Path
 
-import pandas as pd
+import joblib
 from dotenv import load_dotenv
-from sklearn.datasets import load_iris
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import accuracy_score, classification_report
-from sklearn.model_selection import train_test_split
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import StandardScaler
+from sklearn.tree import DecisionTreeClassifier
 
-# Zadanie 6: konfiguracja wczytywana z pliku .env (z wartościami domyślnymi)
+from data_prep import load_data, split_data
+
 load_dotenv()
-DATA_PATH = Path(os.getenv("DATA_PATH", "data/iris.csv"))
+DATA_PATH = os.getenv("DATA_PATH", "data/iris.csv")
 TEST_SIZE = float(os.getenv("TEST_SIZE", 0.2))
 RANDOM_SEED = int(os.getenv("RANDOM_SEED", 42))
+MODEL_TYPE = os.getenv("MODEL_TYPE", "logistic_regression")
+MODEL_PATH = Path(os.getenv("MODEL_PATH", "models/model.joblib"))
+LR_C = float(os.getenv("LR_C", 1.0))
+LR_MAX_ITER = int(os.getenv("LR_MAX_ITER", 1000))
+TREE_MAX_DEPTH = int(os.getenv("TREE_MAX_DEPTH", 3))
 
 
-def load_data(path: Path) -> pd.DataFrame:
-    # Zadanie 3: zbiór iris ze scikit-learn zamieniony na DataFrame.
-    # Przy pierwszym uruchomieniu zapisywany do CSV pod DATA_PATH, potem czytany z pliku.
-    if not path.exists():
-        iris = load_iris(as_frame=True)
-        df = iris.frame
-        df["target"] = df["target"].map(dict(enumerate(iris.target_names)))
-        path.parent.mkdir(parents=True, exist_ok=True)
-        df.to_csv(path, index=False)
-    return pd.read_csv(path)
+def build_model(model_type=MODEL_TYPE):
+    """Tworzy Pipeline: standaryzacja cech + wybrany klasyfikator."""
+    if model_type == "logistic_regression":
+        clf = LogisticRegression(C=LR_C, max_iter=LR_MAX_ITER, random_state=RANDOM_SEED)
+    elif model_type == "decision_tree":
+        clf = DecisionTreeClassifier(max_depth=TREE_MAX_DEPTH, random_state=RANDOM_SEED)
+    else:
+        raise ValueError(f"Nieznany MODEL_TYPE: {model_type}")
+    return Pipeline([("scaler", StandardScaler()), ("clf", clf)])
 
 
-def main() -> None:
-    df = load_data(DATA_PATH)
-
-    # Zadanie 3: eksploracja danych
-    print("Pierwsze wiersze:\n", df.head(), "\n")
-    print("Rozmiar zbioru:", df.shape, "\n")
-    print("Statystyki opisowe:\n", df.describe(), "\n")
-
-    # Zadanie 4: podział 80/20 (stratyfikowany) i trening regresji logistycznej
-    X = df.drop(columns="target")
-    y = df["target"]
-    X_train, X_test, y_train, y_test = train_test_split(
-        X, y, test_size=TEST_SIZE, random_state=RANDOM_SEED, stratify=y
-    )
-    model = LogisticRegression(max_iter=1000)
+def train(df, test_size=TEST_SIZE, seed=RANDOM_SEED):
+    X_train, _, y_train, _ = split_data(df, test_size, seed)
+    model = build_model()
     model.fit(X_train, y_train)
+    return model
 
-    # Zadanie 5: ocena na zbiorze testowym i zapis do wyniki.txt
-    y_pred = model.predict(X_test)
-    accuracy = accuracy_score(y_test, y_pred)
-    report = classification_report(y_test, y_pred)
 
-    result = f"Accuracy: {accuracy:.4f}\n\nClassification report:\n{report}"
-    print(result)
-    Path("wyniki.txt").write_text(result, encoding="utf-8")
+def main():
+    model = train(load_data(DATA_PATH))
+    MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
+    joblib.dump(model, MODEL_PATH)
+    print(f"Model {MODEL_TYPE} zapisany do {MODEL_PATH}")
 
 
 if __name__ == "__main__":
