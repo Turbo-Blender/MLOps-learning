@@ -1,1 +1,12 @@
 *.pdf
+
+# Środowisko wirtualne
+venv/
+
+# Pliki tymczasowe Pythona
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+
+# Lokalna konfiguracja
+.env
