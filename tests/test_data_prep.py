@@ -13,7 +13,7 @@ def df():
 def test_split_sizes(df):
     _, X_test, _, y_test = split_data(df, test_size=0.2, seed=42)
     assert len(X_test) == pytest.approx(len(df) * 0.2, abs=1)
-    assert False
+    assert len(X_test) == len(y_test)
 
 
 def test_split_sum_equals_total(df):
